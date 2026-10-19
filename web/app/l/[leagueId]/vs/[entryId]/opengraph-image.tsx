@@ -18,14 +18,16 @@ export default async function DossierOgImage({
   params,
   searchParams,
 }: {
-  params: { leagueId: string; entryId: string };
-  searchParams?: { you?: string };
+  params: Promise<{ leagueId: string; entryId: string }>;
+  searchParams?: Promise<{ you?: string }>;
 }) {
-  const you = searchParams?.you;
+  // Both are promises in Next 15; see the note on the league card.
+  const { leagueId, entryId } = await params;
+  const you = (await searchParams)?.you;
   const dossier = you
     ? await serverFetchOptional(() =>
         serverFetchOrNull<Dossier>(
-          `/leagues/${params.leagueId}/rivals/${params.entryId}/dossier?you=${encodeURIComponent(you)}`,
+          `/leagues/${leagueId}/rivals/${entryId}/dossier?you=${encodeURIComponent(you)}`,
         ),
       )
     : null;
@@ -98,7 +100,7 @@ export default async function DossierOgImage({
             {percent}%
           </div>
           <div style={{ fontSize: 34, color: "#93A1B4", maxWidth: 460 }}>
-            to finish above {dossier.rival.player_name}
+            {`to finish above ${dossier.rival.player_name}`}
           </div>
         </div>
 
@@ -124,8 +126,9 @@ export default async function DossierOgImage({
             color: "#7C8CA1",
           }}
         >
-          {dossier.league.name} · simulated{" "}
-          {dossier.provenance.n_sims.toLocaleString("en-GB")} seasons
+          {`${dossier.league.name} · simulated ${dossier.provenance.n_sims.toLocaleString(
+            "en-GB",
+          )} seasons`}
         </div>
       </div>
     ),
