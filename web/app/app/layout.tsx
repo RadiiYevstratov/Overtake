@@ -1,16 +1,13 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { AppNav } from "@/components/app-nav";
-import { serverFetchOrNull } from "@/lib/api";
-import type { Me } from "@/lib/types";
+import { requireMe } from "@/lib/session";
 
 export const metadata = { robots: { index: false, follow: false } };
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
-  const me = await serverFetchOrNull<Me>("/me");
-  if (!me) redirect("/signin?next=/app");
+  const me = await requireMe();
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">

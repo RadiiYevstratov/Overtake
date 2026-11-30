@@ -1,16 +1,14 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
 
 import { LeagueIdForm } from "@/components/league-id-form";
 import { UntrackButton } from "@/components/untrack-button";
 import { Card, EmptyState, RuleHeading } from "@/components/ui";
 import { serverFetchOrNull } from "@/lib/api";
-import type { Me, TrackedLeague } from "@/lib/types";
+import { requireMe } from "@/lib/session";
+import type { TrackedLeague } from "@/lib/types";
 
 export default async function LeaguesPage() {
-  const me = await serverFetchOrNull<Me>("/me");
-  // The layout redirects too, but it renders alongside this page, not before it.
-  if (!me) redirect("/signin?next=/app/leagues");
+  const me = await requireMe();
   const leagues = (await serverFetchOrNull<TrackedLeague[]>("/leagues/")) ?? [];
   const limit = me.limits.leagues;
   const atLimit = limit !== null && leagues.length >= limit;

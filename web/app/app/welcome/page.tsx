@@ -1,19 +1,15 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
 
 import { Card } from "@/components/ui";
 import { ViewTracker } from "@/components/view-tracker";
-import { serverFetchOrNull } from "@/lib/api";
-import type { Me } from "@/lib/types";
+import { requireMe } from "@/lib/session";
 
 /**
  * Where checkout lands. Never a generic "welcome" — the user was blocked on
  * something specific, so this page points straight back at it.
  */
 export default async function WelcomePage() {
-  const me = await serverFetchOrNull<Me>("/me");
-  // The layout redirects too, but it renders alongside this page, not before it.
-  if (!me) redirect("/signin?next=/app/welcome");
+  const me = await requireMe();
 
   return (
     <div className="mx-auto max-w-xl py-8">

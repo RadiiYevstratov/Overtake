@@ -1,18 +1,14 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
 
 import { AccountSettings } from "@/components/account-settings";
 import { BillingActions } from "@/components/billing-actions";
 import { DangerZone } from "@/components/danger-zone";
 import { Badge, Card, RuleHeading } from "@/components/ui";
-import { serverFetchOrNull } from "@/lib/api";
 import { shortDate } from "@/lib/format";
-import type { Me } from "@/lib/types";
+import { requireMe } from "@/lib/session";
 
 export default async function AccountPage() {
-  const me = await serverFetchOrNull<Me>("/me");
-  // The layout redirects too, but it renders alongside this page, not before it.
-  if (!me) redirect("/signin?next=/app/account");
+  const me = await requireMe();
   const { plan, user, limits, usage } = me;
 
   return (

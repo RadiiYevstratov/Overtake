@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 
 import { Button } from "@/components/ui";
 import { ApiError, clientFetch, track } from "@/lib/api";
+import { APP_HOME } from "@/lib/return-path";
 
 const CURRENT_YEAR = new Date().getFullYear();
 
@@ -21,6 +22,7 @@ function ageBandFor(year: number | null): string {
   return "adult";
 }
 
+/** `next` must already be a path on this site (sameSitePath): it is followed as given. */
 export function SignInForm({ next }: { next: string | null }) {
   const emailId = useId();
   const yearId = useId();
@@ -44,7 +46,7 @@ export function SignInForm({ next }: { next: string | null }) {
       });
       // A full navigation, not a client-side route change: the session cookie
       // has just been set and the server has to render the next page with it.
-      window.location.assign(next && next.startsWith("/") ? next : "/app");
+      window.location.assign(next ?? APP_HOME);
     } catch (err) {
       setVerifying(false);
       setCodeError(

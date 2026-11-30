@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { SignInForm } from "@/components/signin-form";
 import { Card } from "@/components/ui";
+import { sameSitePath } from "@/lib/return-path";
 
 export const metadata: Metadata = {
   title: "Sign in",
@@ -12,9 +13,12 @@ export const metadata: Metadata = {
 export default async function SignInPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string; error?: string }>;
+  searchParams: Promise<{ next?: string | string[]; error?: string }>;
 }) {
   const { next, error } = await searchParams;
+  // Anyone can send someone a /signin?next=… link: only a path on this site is
+  // honoured, by the code here and by the emailed link.
+  const returnTo = sameSitePath(next);
   return (
     <div className="mx-auto max-w-md px-4 py-16 sm:px-6">
       <h1 className="text-3xl font-bold tracking-tight">Sign in to Overtake</h1>
@@ -34,7 +38,7 @@ export default async function SignInPage({
       ) : null}
 
       <Card className="mt-6 p-6">
-        <SignInForm next={next ?? null} />
+        <SignInForm next={returnTo} />
       </Card>
 
       <p className="mt-6 text-sm leading-relaxed text-ink-faint">

@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
 
 import { AskGaffer } from "@/components/ask-gaffer";
 import { RegenerateBriefButton } from "@/components/regenerate-brief-button";
@@ -16,12 +15,11 @@ import { UpgradePrompt } from "@/components/upgrade-prompt";
 import { ViewTracker } from "@/components/view-tracker";
 import { ApiError, serverFetch, serverFetchOrNull, supportReference } from "@/lib/api";
 import { timestamp } from "@/lib/format";
-import type { Brief, GafferConversation, Me, TrackedLeague } from "@/lib/types";
+import { requireMe } from "@/lib/session";
+import type { Brief, GafferConversation, TrackedLeague } from "@/lib/types";
 
 export default async function BriefPage() {
-  const me = await serverFetchOrNull<Me>("/me");
-  // The layout redirects too, but it renders alongside this page, not before it.
-  if (!me) redirect("/signin?next=/app/brief");
+  const me = await requireMe();
   if (!me.plan.is_pro) {
     return (
       <UpgradePrompt

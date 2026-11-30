@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
 
 import { Countdown } from "@/components/countdown";
 import { EntryIdPrompt } from "@/components/entry-id-prompt";
@@ -17,12 +16,11 @@ import {
 import { serverFetchOrNull } from "@/lib/api";
 import { dossierAccess, proOnlyRivals } from "@/lib/dossier-access";
 import { timestamp } from "@/lib/format";
-import type { LeagueBoard, Me, TrackedLeague } from "@/lib/types";
+import { requireMe } from "@/lib/session";
+import type { LeagueBoard, TrackedLeague } from "@/lib/types";
 
 export default async function DashboardPage() {
-  const me = await serverFetchOrNull<Me>("/me");
-  // The layout redirects too, but it renders alongside this page, not before it.
-  if (!me) redirect("/signin?next=/app");
+  const me = await requireMe();
   const leagues = (await serverFetchOrNull<TrackedLeague[]>("/leagues/")) ?? [];
 
   if (leagues.length === 0) {

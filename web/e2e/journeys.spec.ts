@@ -118,6 +118,13 @@ test.describe("the paywall", () => {
     await expect(page).toHaveURL(/\/signin/);
   });
 
+  test("a signed-out visitor is sent back to the page they asked for", async ({ page }) => {
+    // The Deadline Brief email links here. The /app layout's own redirect used
+    // to win and send everyone back to /app, whatever they had opened.
+    await page.goto("/app/brief");
+    await expect(page).toHaveURL(/\/signin\?next=%2Fapp%2Fbrief$/);
+  });
+
   test("pricing states both plans and the refund promise", async ({ page }) => {
     await page.goto("/pricing");
     await expect(page.getByText("€4.99").first()).toBeVisible();
