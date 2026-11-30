@@ -203,6 +203,33 @@ class TestAuth:
         assert "/app" in response.headers["location"]
         assert token in url
 
+    async def test_the_emailed_link_lands_on_the_page_that_asked(self, api, seeded, monkeypatch):
+        """A sign-in from a signed-in page returns there, query and all.
+
+        The path went into the link unencoded, so the "&" in its own query ended
+        `next` early and the visitor lost everything after it.
+        """
+        from overtake.core.config import settings
+        from overtake.services.email_service import EmailService
+
+        sent: list[str] = []
+
+        async def capture(self, *, url: str, **_: object) -> None:
+            sent.append(url)
+
+        monkeypatch.setattr(EmailService, "send_magic_link", capture)
+        next_path = "/app/funnel?days=7&me=1"
+        response = await api.post(
+            "/auth/magic-link", json={"email": "next@example.com", "next_path": next_path}
+        )
+        assert response.status_code == 202
+        assert len(sent) == 1
+
+        path = sent[0].removeprefix(settings.web_base_url.rstrip("/"))
+        followed = await api.http.get(path, follow_redirects=False)
+        assert followed.status_code == 303
+        assert followed.headers["location"] == f"{settings.web_base_url.rstrip('/')}{next_path}"
+
     async def test_a_magic_link_works_only_once(self, api, seeded, sessionmaker):
         from overtake.services.auth_service import AuthService
 

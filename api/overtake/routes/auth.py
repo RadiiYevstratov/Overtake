@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from urllib.parse import quote
+
 from fastapi import APIRouter, Request, Response, status
 from fastapi.responses import RedirectResponse
 
@@ -54,7 +56,8 @@ async def request_magic_link(
     )
     url = link.url()
     if payload.next_path:
-        url = f"{url}&next={payload.next_path}"
+        # Encoded whole: a raw "&" in the path's own query would end `next` early.
+        url = f"{url}&next={quote(payload.next_path, safe='')}"
 
     await EmailService(db).send_magic_link(
         to=address,
