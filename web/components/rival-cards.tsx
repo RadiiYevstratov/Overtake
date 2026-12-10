@@ -13,7 +13,7 @@ import type { LeagueBoardRow } from "@/lib/types";
 const FREE_UNLOCKED = 1;
 
 /**
- * Three rival cards below the board. Locked ones are blurred with a label that
+ * Three rival cards above the board. Locked ones are blurred with a label that
  * names the specific rival — "Unlock Dan's dossier", never "Upgrade to Pro".
  * Specificity is the product.
  *

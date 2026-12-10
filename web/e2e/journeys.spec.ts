@@ -84,6 +84,42 @@ test.describe("the aha moment", () => {
     await expect(page.getByRole("heading", { name: /the rivals who matter/i })).toBeVisible();
   });
 
+  test("your rivals come before the table, which speaks plain words", async ({ page }) => {
+    await page.goto(`/l/${LEAGUE_ID}`);
+    await page.getByLabel(/which one are you/i).selectOption({ index: 1 });
+    await page.getByRole("button", { name: /show my odds/i }).click();
+
+    const rivals = page.getByRole("heading", { name: /the rivals who matter/i });
+    const table = page.getByRole("heading", { name: /the whole league/i });
+    await expect(rivals).toBeVisible();
+    await expect(table).toBeVisible();
+    const [rivalsBox, tableBox] = await Promise.all([rivals.boundingBox(), table.boundingBox()]);
+    expect(rivalsBox!.y).toBeLessThan(tableBox!.y);
+
+    // Notation like P(wins) reads as a spreadsheet; the board says it in words.
+    await expect(page.getByText(/P\((wins|you above)\)/)).toHaveCount(0);
+  });
+
+  test("on a phone, the board folds the managers far from you", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "mobile", "the fold is the phone's layout");
+    await page.goto(`/l/${LEAGUE_ID}`);
+    await page.getByLabel(/which one are you/i).selectOption({ index: 1 });
+    await page.getByRole("button", { name: /show my odds/i }).click();
+
+    const fold = page.getByText(/show \d+ more/i).first();
+    await expect(fold).toBeVisible();
+    const cards = page.locator("ul.md\\:hidden a[href*='/vs/']:visible");
+    const before = await cards.count();
+    await fold.click();
+    await expect.poll(() => cards.count()).toBeGreaterThan(before);
+  });
+
+  test("the sign-up card promises only what a free account gets", async ({ page }) => {
+    await page.goto(`/l/${LEAGUE_ID}`);
+    await expect(page.getByText(/every monday/i)).toBeVisible();
+    await expect(page.getByText(/sends you the deadline brief/i)).toHaveCount(0);
+  });
+
   test("the dossier shows the headline without an account, and asks for one", async ({
     page,
   }) => {

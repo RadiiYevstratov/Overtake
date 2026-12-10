@@ -90,7 +90,7 @@ test.describe("the league board", () => {
 
   test("win chances come with the projection behind them", async ({ page }) => {
     await page.goto(`/l/${LEAGUE_ID}`);
-    await expect(page.getByText(/P\(wins\) is each manager's chance of finishing top/i)).toBeVisible();
+    await expect(page.getByText(/Chance to win is each manager's chance of finishing top/i)).toBeVisible();
   });
 
   test("'needed per GW' is explained where it is shown", async ({ page }) => {

@@ -213,10 +213,10 @@ export default async function LeagueBoardPage({
         )}
       </header>
 
-      <LeagueTable board={board} />
-
+      {/* The rivals come before the table: they are the answer to "what about
+          me?", and below 23 rows most visitors on a phone never reached them. */}
       {yourRow ? (
-        <section className="mt-12">
+        <section className="mb-12">
           <RuleHeading>The rivals who matter</RuleHeading>
           <RivalCards
             leagueId={id}
@@ -236,6 +236,11 @@ export default async function LeagueBoardPage({
         </section>
       ) : null}
 
+      <section>
+        {yourRow ? <RuleHeading>The whole league</RuleHeading> : null}
+        <LeagueTable board={board} />
+      </section>
+
       <div className="mt-10 border-t border-border pt-4">
         <ProvenanceFooter
           nSims={board.provenance.n_sims}
@@ -249,11 +254,12 @@ export default async function LeagueBoardPage({
 
       {!me ? (
         <Card className="mt-8 p-6">
-          <h2 className="text-lg font-semibold">
-            Want this before every deadline?
-          </h2>
+          {/* Only what a free account really gets: the Deadline Brief is Pro
+              (workers/tasks.py dispatch_deadline_briefs), the Monday recap is not. */}
+          <h2 className="text-lg font-semibold">Keep an eye on this league</h2>
           <p className="mt-2 max-w-xl text-sm leading-relaxed text-ink-dim">
-            A free account saves this league and sends you the Deadline Brief. No
+            A free account saves this league and emails you every Monday with what
+            moved in it. The Deadline Brief before each deadline comes with Pro. No
             password to remember — we email you a link.
           </p>
           <Link
