@@ -443,3 +443,16 @@ export interface FunnelReport {
   };
   by_source: FunnelSource[];
 }
+
+/** What each plan costs today; the season pass moves with the gameweeks left. */
+export type PlanPrices = {
+  monthly: { amount: number; currency: string } | null;
+  season: {
+    amount: number;
+    full_amount: number;
+    currency: string;
+    prorated: boolean;
+    gameweeks_left: number;
+    gameweeks_total: number;
+  } | null;
+};

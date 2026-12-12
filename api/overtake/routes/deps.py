@@ -238,7 +238,11 @@ async def require_pro(
     entitlement, limits = await Entitlements(db).limits_for(user)
     if not entitlement.is_pro:
         raise PaymentRequired(
-            "That is part of Overtake Pro — €4.99 a month, or €29.99 for the season.",
+            # No season figure here: the pass is priced for the gameweeks still
+            # to be played, so a number baked into an error message would be
+            # wrong from the second gameweek of the season onwards.
+            "That is part of Overtake Pro — €4.99 a month, or one payment for the "
+            "rest of the season.",
             extra={"upgrade_url": f"{settings.web_base_url.rstrip('/')}/pricing"},
         )
     return ProContext(user=user, entitlement=entitlement, limits=limits)

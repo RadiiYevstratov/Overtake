@@ -6,6 +6,7 @@ import { LeagueIdForm } from "@/components/league-id-form";
 import { Card, ProvenanceFooter, RuleHeading } from "@/components/ui";
 import { serverFetchOptional } from "@/lib/api";
 import { managerCount } from "@/lib/format";
+import { planCopy } from "@/lib/plans";
 import { serverFetchPublic } from "@/lib/public-api";
 import { DEFAULT_OG_IMAGE } from "@/lib/site";
 import type { SeasonMeta } from "@/lib/types";
@@ -39,6 +40,7 @@ function seasonMeta() {
 
 export default async function LandingPage() {
   const meta = await seasonMeta();
+  const plans = await planCopy();
 
   return (
     <>
@@ -205,7 +207,7 @@ export default async function LandingPage() {
             />
             <PlanCard
               name="Pro monthly"
-              price="€4.99"
+              price={plans.monthly}
               cadence="a month"
               features={[
                 "Every rival, every league",
@@ -216,8 +218,8 @@ export default async function LandingPage() {
             />
             <PlanCard
               name="Season pass"
-              price="€29.99"
-              cadence="August to May"
+              price={plans.season}
+              cadence={plans.seasonCadence}
               highlight
               features={[
                 "Everything in Pro",

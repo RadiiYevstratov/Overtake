@@ -6,6 +6,7 @@ import { cache } from "react";
 import { AhaTracker } from "@/components/aha-tracker";
 import { ChooseRivalButton } from "@/components/choose-rival-button";
 import { Countdown } from "@/components/countdown";
+import { PlanPriceLine } from "@/components/plan-price-line";
 import { ShareButton } from "@/components/share-button";
 import {
   Card,
@@ -504,9 +505,7 @@ function LockedMove({
             : "Create a free account"}
         </Link>
         {signedIn ? (
-          <span className="text-sm text-ink-faint">
-            €4.99 a month · €29.99 for the season
-          </span>
+          <PlanPriceLine className="text-sm text-ink-faint" />
         ) : (
           <span className="text-sm text-ink-faint">
             One rival dossier is free, every season
@@ -558,11 +557,13 @@ function DossierGate({
               {access === "signed_out" ? "Create a free account" : `Unlock ${rivalName} with Pro`}
             </Link>
           )}
-          <span className="text-sm text-ink-faint">
-            {access === "locked"
-              ? "€4.99 a month · €29.99 for the season"
-              : "One rival in full, free all season"}
-          </span>
+          {access === "locked" ? (
+            <PlanPriceLine className="text-sm text-ink-faint" />
+          ) : (
+            <span className="text-sm text-ink-faint">
+              One rival in full, free all season
+            </span>
+          )}
         </div>
         {access === "choose" ? (
           <p className="mt-4 text-xs text-ink-faint">

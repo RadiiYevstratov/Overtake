@@ -157,7 +157,9 @@ test.describe("the paywall", () => {
   test("pricing states both plans and the refund promise", async ({ page }) => {
     await page.goto("/pricing");
     await expect(page.getByText("€4.99").first()).toBeVisible();
-    await expect(page.getByText("€29.99").first()).toBeVisible();
+    // Not a fixed figure: the season pass is priced for the gameweeks left, so
+    // what has to hold is that a price is stated at all.
+    await expect(page.getByText(/^€\d+\.\d{2}$/).nth(2)).toBeVisible();
     await expect(page.getByRole("heading", { name: /refunds/i })).toBeVisible();
     await expect(page.getByText(/14-day right to withdraw/i)).toBeVisible();
   });

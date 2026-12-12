@@ -6,18 +6,20 @@ import { FreePlanAction, PlanAction, PricingActions } from "@/components/pricing
 import { Card, RuleHeading } from "@/components/ui";
 import { ViewTracker } from "@/components/view-tracker";
 import { serverFetchOrNull } from "@/lib/api";
+import { planCopy } from "@/lib/plans";
 import { hasSession } from "@/lib/session";
 import type { Me } from "@/lib/types";
 
 export const metadata: Metadata = {
   title: "Pricing",
   description:
-    "Free forever for one league and one rival dossier a season. Pro is €4.99 a month or €29.99 for the whole season.",
+    "Free forever for one league and one rival dossier a season. Pro is €4.99 a month, or one payment for the rest of the season.",
   alternates: { canonical: "/pricing" },
 };
 
 export default async function PricingPage() {
   const me = (await hasSession()) ? await serverFetchOrNull<Me>("/me") : null;
+  const plans = await planCopy();
   const viewer = {
     isPro: me?.plan?.is_pro ?? false,
     signedIn: Boolean(me),
@@ -63,7 +65,7 @@ export default async function PricingPage() {
           />
           <Plan
             name="Pro monthly"
-            price="€4.99"
+            price={plans.monthly}
             cadence="a month"
             blurb="Cancel in one click, keep access to the end of the period."
             features={[
@@ -77,8 +79,9 @@ export default async function PricingPage() {
           />
           <Plan
             name="Season pass"
-            price="€29.99"
-            cadence="August to May"
+            price={plans.season}
+            cadence={plans.seasonCadence}
+            was={plans.prorated ? plans.seasonFull : undefined}
             highlight
             blurb="One payment. No auto-renew, and no renewal decision in February."
             features={[
@@ -90,6 +93,14 @@ export default async function PricingPage() {
             action={<PlanAction plan="season" {...viewer} />}
           />
         </div>
+
+        {plans.prorated ? (
+          <p className="mt-4 max-w-2xl text-sm text-ink-dim">
+            The season pass ends in May whenever you buy it, so it is priced for the{" "}
+            {plans.gameweeksLeft} gameweeks that are left — not the full {plans.seasonFull}.
+            It goes back to the full price in August, for a full season.
+          </p>
+        ) : null}
 
         <p className="mt-4 text-sm text-ink-faint">
           Prices include VAT. What you see is what you are charged, wherever you are.
@@ -158,6 +169,7 @@ function Plan({
   name,
   price,
   cadence,
+  was,
   blurb,
   features,
   highlight,
@@ -166,6 +178,8 @@ function Plan({
   name: string;
   price: string;
   cadence: string;
+  /** The full-season list price, shown struck through when today's is lower. */
+  was?: string;
   blurb: string;
   features: string[];
   highlight?: boolean;
@@ -183,6 +197,9 @@ function Plan({
       </h2>
       <p className="mt-2">
         <span className="num text-4xl font-semibold">{price}</span>{" "}
+        {was ? (
+          <span className="num mr-1 text-sm text-ink-faint line-through">{was}</span>
+        ) : null}
         <span className="text-sm text-ink-faint">{cadence}</span>
       </p>
       <p className="mt-3 text-sm leading-relaxed text-ink-dim">{blurb}</p>

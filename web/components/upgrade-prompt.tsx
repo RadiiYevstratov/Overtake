@@ -1,12 +1,13 @@
 import Link from "next/link";
 
 import { Card } from "@/components/ui";
+import { planCopy } from "@/lib/plans";
 
 /**
  * The paywall, wherever it appears. Always states what the feature does, both
  * prices, and never uses guilt or urgency copy.
  */
-export function UpgradePrompt({
+export async function UpgradePrompt({
   feature,
   description,
   returnTo,
@@ -15,6 +16,7 @@ export function UpgradePrompt({
   description: string;
   returnTo?: string;
 }) {
+  const plans = await planCopy();
   return (
     <Card className="p-8 text-center">
       <h2 className="text-2xl font-semibold">{feature} is part of Pro</h2>
@@ -28,9 +30,7 @@ export function UpgradePrompt({
         >
           See the plans
         </Link>
-        <span className="text-sm text-ink-faint">
-          €4.99 a month · €29.99 for the season
-        </span>
+        <span className="text-sm text-ink-faint">{plans.bothPlans}</span>
       </div>
     </Card>
   );

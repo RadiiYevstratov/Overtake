@@ -6,7 +6,7 @@ from fastapi import APIRouter
 
 from overtake.routes.deps import CurrentUser, DbSession, rate_limit
 from overtake.routes.schemas import CheckoutOut, CheckoutRequest
-from overtake.services.billing_service import BillingService, founder_offer
+from overtake.services.billing_service import BillingService, founder_offer, plan_prices
 
 router = APIRouter(prefix="/billing", tags=["billing"])
 
@@ -24,6 +24,17 @@ async def create_checkout(
 async def create_portal(user: CurrentUser, db: DbSession) -> CheckoutOut:
     """Open the Customer Portal: upgrade, downgrade, card, and one-click cancel."""
     return CheckoutOut(url=await BillingService(db).create_portal_link(user))
+
+
+@router.get("/plans", dependencies=[rate_limit("player_read")])
+async def plans(db: DbSession) -> dict:
+    """What each plan costs today. Public: the pricing page and paywall show it.
+
+    The season pass is scaled to the gameweeks still to be played, so this is
+    read rather than written into the page — a quoted price that checkout would
+    not honour is worse than no price.
+    """
+    return await plan_prices(db)
 
 
 @router.get("/offer", dependencies=[rate_limit("player_read")])
