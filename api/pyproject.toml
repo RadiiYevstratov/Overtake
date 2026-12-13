@@ -28,7 +28,7 @@ dependencies = [
     # so an uncapped range means a routine rebuild picks whatever is newest.
     "anthropic>=1.3,<2",
     # Loaded only when SENTRY_DSN is set; see core/monitoring.
-    "sentry-sdk>=2.20,<3",
+    "sentry-sdk>=2.20,<4",
 ]
 
 [project.optional-dependencies]
