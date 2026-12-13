@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import { FounderOffer } from "@/components/founder-offer";
 import { LeagueIdForm } from "@/components/league-id-form";
-import { Card, ProvenanceFooter, RuleHeading } from "@/components/ui";
+import { ButtonLink, Card, ProvenanceFooter, RuleHeading } from "@/components/ui";
 import { serverFetchOptional } from "@/lib/api";
 import { managerCount, pointsGapPhrase, timestamp } from "@/lib/format";
 import { planCopy } from "@/lib/plans";
@@ -85,15 +85,21 @@ export default async function LandingPage() {
           </p>
           {/* The one thing the page was missing: of the people arriving from a
               search, 98% never typed an ID — it is not a number you have to
-              hand. This is the way in for all of them. */}
-          <p className="mt-4">
-            <Link
+              hand. This is the way in for all of them, so it is a button and
+              not a footnote. Deliberately not louder than the field above it:
+              someone who has their ID should still go straight there. */}
+          <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <ButtonLink
               href="/demo"
-              className="inline-flex min-h-[44px] items-center text-[0.95rem] text-ink-dim underline decoration-border underline-offset-4 transition-colors hover:text-ink hover:decoration-ink-faint"
+              variant="secondary"
+              className="min-h-[52px] border-you-dim bg-[#0f1f19] px-6 text-base font-semibold text-you hover:border-you hover:bg-[#13291f] hover:text-you"
             >
-              Haven&apos;t got it to hand? Look at a real league first →
-            </Link>
-          </p>
+              See a live demo →
+            </ButtonLink>
+            <span className="text-sm text-ink-faint">
+              A real mini-league. No ID, no signup.
+            </span>
+          </div>
         </div>
 
         <WorkedExample board={demo} />
