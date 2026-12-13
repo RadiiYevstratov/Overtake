@@ -30,6 +30,9 @@ class Settings(BaseSettings):
     debug: bool = False
     season: str = "2026/27"
     app_name: str = "Overtake"
+    # The league behind /leagues/demo: a real mini-league, served with every
+    # identity replaced. Set to 0 to take the demo down.
+    demo_league_id: int = 787495
 
     # URLs
     web_base_url: str = "http://localhost:3000"
