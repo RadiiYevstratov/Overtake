@@ -251,6 +251,9 @@ async def _by_source(db: DbSession, since: datetime, outsiders: list | None = No
     ).all()
     source_of: dict[str, str] = {}
     for anon_id, props in first_touch:
+        # The query already excludes empty ids; this tells the type checker so.
+        if anon_id is None:
+            continue
         label = (props or {}).get("source") if isinstance(props, dict) else None
         source_of.setdefault(anon_id, str(label or "direct"))
 
