@@ -4,7 +4,7 @@ import { serverFetchOptional, serverFetchOrNull } from "@/lib/api";
 import { neededPerGw, standing } from "@/lib/format";
 import type { Dossier } from "@/lib/types";
 
-export const alt = "Overtake head-to-head odds";
+export const alt = "Overtake head-to-head chances";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 

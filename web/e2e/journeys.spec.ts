@@ -34,7 +34,7 @@ test.describe("the free hook", () => {
     ).toBeVisible();
 
     await leagueInput(page).fill(LEAGUE_ID);
-    await page.getByRole("button", { name: /see my odds/i }).first().click();
+    await page.getByRole("button", { name: /see my chances/i }).first().click();
 
     await expect(page).toHaveURL(new RegExp(`/l/${LEAGUE_ID}`));
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
@@ -50,14 +50,14 @@ test.describe("the free hook", () => {
     await leagueInput(page).fill(
       `https://fantasy.premierleague.com/leagues/${LEAGUE_ID}/standings/c`,
     );
-    await page.getByRole("button", { name: /see my odds/i }).first().click();
+    await page.getByRole("button", { name: /see my chances/i }).first().click();
     await expect(page).toHaveURL(new RegExp(`/l/${LEAGUE_ID}`));
   });
 
   test("nonsense input is rejected without navigating", async ({ page }) => {
     await page.goto("/");
     await leagueInput(page).fill("not a league");
-    await page.getByRole("button", { name: /see my odds/i }).first().click();
+    await page.getByRole("button", { name: /see my chances/i }).first().click();
     await expect(formAlert(page)).toContainText(/does not look like/i);
     await expect(page).toHaveURL("/");
   });
@@ -76,7 +76,7 @@ test.describe("the aha moment", () => {
     const picker = page.getByLabel(/which one are you/i);
     await expect(picker).toBeVisible();
     await picker.selectOption({ index: 1 });
-    await page.getByRole("button", { name: /show my odds/i }).click();
+    await page.getByRole("button", { name: /show my chances/i }).click();
 
     await expect(
       page.getByText(/still realistically catchable|you are top of|holding your place/i),
@@ -87,7 +87,7 @@ test.describe("the aha moment", () => {
   test("your rivals come before the table, which speaks plain words", async ({ page }) => {
     await page.goto(`/l/${LEAGUE_ID}`);
     await page.getByLabel(/which one are you/i).selectOption({ index: 1 });
-    await page.getByRole("button", { name: /show my odds/i }).click();
+    await page.getByRole("button", { name: /show my chances/i }).click();
 
     const rivals = page.getByRole("heading", { name: /the rivals who matter/i });
     const table = page.getByRole("heading", { name: /the whole league/i });
@@ -104,7 +104,7 @@ test.describe("the aha moment", () => {
     test.skip(testInfo.project.name !== "mobile", "the fold is the phone's layout");
     await page.goto(`/l/${LEAGUE_ID}`);
     await page.getByLabel(/which one are you/i).selectOption({ index: 1 });
-    await page.getByRole("button", { name: /show my odds/i }).click();
+    await page.getByRole("button", { name: /show my chances/i }).click();
 
     const fold = page.getByText(/show \d+ more/i).first();
     await expect(fold).toBeVisible();
@@ -126,7 +126,7 @@ test.describe("the aha moment", () => {
     await page.goto(`/l/${LEAGUE_ID}`);
     const picker = page.getByLabel(/which one are you/i);
     await picker.selectOption({ index: 1 });
-    await page.getByRole("button", { name: /show my odds/i }).click();
+    await page.getByRole("button", { name: /show my chances/i }).click();
 
     await page.getByRole("link", { name: /open .*dossier/i }).first().click();
     await expect(page).toHaveURL(/\/vs\//);
@@ -157,7 +157,9 @@ test.describe("the paywall", () => {
   test("pricing states both plans and the refund promise", async ({ page }) => {
     await page.goto("/pricing");
     await expect(page.getByText("€4.99").first()).toBeVisible();
-    await expect(page.getByText("€29.99").first()).toBeVisible();
+    // Not a fixed figure: the season pass is priced for the gameweeks left, so
+    // what has to hold is that a price is stated at all.
+    await expect(page.getByText(/^€\d+\.\d{2}$/).nth(2)).toBeVisible();
     await expect(page.getByRole("heading", { name: /refunds/i })).toBeVisible();
     await expect(page.getByText(/14-day right to withdraw/i)).toBeVisible();
   });

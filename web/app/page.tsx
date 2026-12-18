@@ -3,12 +3,13 @@ import Link from "next/link";
 
 import { FounderOffer } from "@/components/founder-offer";
 import { LeagueIdForm } from "@/components/league-id-form";
-import { Card, ProvenanceFooter, RuleHeading } from "@/components/ui";
+import { ButtonLink, Card, ProvenanceFooter, RuleHeading } from "@/components/ui";
 import { serverFetchOptional } from "@/lib/api";
-import { managerCount } from "@/lib/format";
+import { managerCount, pointsGapPhrase, timestamp } from "@/lib/format";
+import { planCopy } from "@/lib/plans";
 import { serverFetchPublic } from "@/lib/public-api";
 import { DEFAULT_OG_IMAGE } from "@/lib/site";
-import type { SeasonMeta } from "@/lib/types";
+import type { LeagueBoard, SeasonMeta } from "@/lib/types";
 
 export async function generateMetadata(): Promise<Metadata> {
   const meta = await seasonMeta();
@@ -38,7 +39,13 @@ function seasonMeta() {
 }
 
 export default async function LandingPage() {
-  const meta = await seasonMeta();
+  const [meta, plans, demo] = await Promise.all([
+    seasonMeta(),
+    planCopy(),
+    serverFetchOptional(() =>
+      serverFetchPublic<LeagueBoard>("/leagues/demo", { revalidate: 300 }),
+    ),
+  ]);
 
   return (
     <>
@@ -76,9 +83,26 @@ export default async function LandingPage() {
               Where do I find my league ID?
             </Link>
           </p>
+          {/* The one thing the page was missing: of the people arriving from a
+              search, 98% never typed an ID — it is not a number you have to
+              hand. This is the way in for all of them, so it is a button and
+              not a footnote. Deliberately not louder than the field above it:
+              someone who has their ID should still go straight there. */}
+          <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <ButtonLink
+              href="/demo"
+              variant="secondary"
+              className="min-h-[52px] border-you-dim bg-[#0f1f19] px-6 text-base font-semibold text-you hover:border-you hover:bg-[#13291f] hover:text-you"
+            >
+              See a live demo →
+            </ButtonLink>
+            <span className="text-sm text-ink-faint">
+              A real mini-league. No ID, no signup.
+            </span>
+          </div>
         </div>
 
-        <WorkedExample meta={meta} />
+        <WorkedExample board={demo} />
       </section>
 
       {/* ------------------------------------------------------- problem */}
@@ -118,7 +142,7 @@ export default async function LandingPage() {
               {
                 n: "1",
                 title: "Paste your league ID",
-                body: "Or the URL from the FPL site. No account needed to see your odds.",
+                body: "Or the URL from the FPL site. No account needed to see your chances.",
               },
               {
                 n: "2",
@@ -179,7 +203,7 @@ export default async function LandingPage() {
                 no write access to anything.
               </li>
               <li>
-                <span className="text-ink">This is not gambling.</span> No odds as
+                <span className="text-ink">This is not gambling.</span> No betting
                 prices, no stakes, no bookmakers. Ever.
               </li>
             </ul>
@@ -205,7 +229,7 @@ export default async function LandingPage() {
             />
             <PlanCard
               name="Pro monthly"
-              price="€4.99"
+              price={plans.monthly}
               cadence="a month"
               features={[
                 "Every rival, every league",
@@ -216,8 +240,8 @@ export default async function LandingPage() {
             />
             <PlanCard
               name="Season pass"
-              price="€29.99"
-              cadence="August to May"
+              price={plans.season}
+              cadence={plans.seasonCadence}
               highlight
               features={[
                 "Everything in Pro",
@@ -260,30 +284,70 @@ export default async function LandingPage() {
   );
 }
 
-function WorkedExample({ meta }: { meta: SeasonMeta | null }) {
+/**
+ * A real duel from the demo league, not an illustration.
+ *
+ * This card used to be labelled "Live example" over four numbers typed into
+ * the source — 18%, 71%, +3.7, and two invented names. It now renders one real
+ * league's actual simulation, or nothing at all if that league cannot be read.
+ */
+function WorkedExample({ board }: { board: LeagueBoard | null }) {
+  const you = board?.rows.find((row) => row.is_you) ?? null;
+  if (!board || !you) return null;
+
+  const index = board.rows.indexOf(you);
+  const ahead = board.rows[index - 1];
+  const behind = board.rows[index + 1];
+  const chase = ahead?.odds_vs_you ?? null;
+  const hold = behind?.odds_vs_you ?? null;
+  if (!ahead || !chase) return null;
+
   return (
     <Card className="mt-12 max-w-2xl p-5">
       <div className="mb-4 flex items-center gap-3">
         <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-faint">
-          Live example
+          A real league, right now
         </span>
         <span className="h-px flex-1 bg-border" aria-hidden="true" />
       </div>
       <p className="text-lg leading-relaxed">
-        You are <span className="num font-semibold text-rival">18%</span> to finish above
-        Dan · <span className="num font-semibold text-you">71%</span> above Priya
+        You are{" "}
+        <span className="num font-semibold text-rival">
+          {Math.round(chase.p_above * 100)}%
+        </span>{" "}
+        to finish above {ahead.manager.player_name}
+        {behind && hold ? (
+          <>
+            {" · "}
+            <span className="num font-semibold text-you">
+              {Math.round(hold.p_above * 100)}%
+            </span>{" "}
+            above {behind.manager.player_name}
+          </>
+        ) : null}
       </p>
       <p className="mt-2 leading-relaxed text-ink-dim">
-        Catching Dan needs <span className="num text-ink">+3.7</span> pts/GW. One move
-        gets you 60% of the way there.
+        {ahead.manager.player_name} is{" "}
+        <span className="num text-ink">
+          {pointsGapPhrase(you.manager.total - ahead.manager.total)}
+        </span>
+        {you.manager.total === ahead.manager.total
+          ? ", ahead on the tiebreak"
+          : " ahead"}
+        , with <span className="num text-ink">{board.rows.length - 1}</span> rivals in
+        the league.{" "}
+        <Link href="/demo" className="underline underline-offset-2 hover:text-ink">
+          See the whole board
+        </Link>
       </p>
       <div className="mt-4 border-t border-border pt-3">
         <ProvenanceFooter
-          nSims={meta?.simulations?.n_sims ?? 20000}
-          seed={meta?.simulations?.seed ?? 8814}
-          computedAt="this example"
-          mae={meta?.accuracy?.mae ?? null}
-          maeGameweeks={meta?.accuracy?.gameweeks ?? 0}
+          nSims={board.provenance.n_sims}
+          seed={board.provenance.seed}
+          computedAt={timestamp(board.provenance.computed_at)}
+          mae={board.provenance.projection_mae}
+          maeGameweeks={board.provenance.projection_gameweeks}
+          runId={board.provenance.run_id}
         />
       </div>
     </Card>
@@ -342,7 +406,7 @@ function PlanCard({
 const FAQ = [
   {
     q: "Is this gambling?",
-    a: "No. There are no odds as prices, no stakes, no pots and no bookmaker links, and there never will be. Overtake analyses a free-to-enter game of skill and expresses everything as a probability against a named person.",
+    a: "No. There are no betting prices, no stakes, no pots and no bookmaker links, and there never will be. Overtake analyses a free-to-enter game of skill and expresses everything as a probability against a named person.",
   },
   {
     q: "Is it allowed?",

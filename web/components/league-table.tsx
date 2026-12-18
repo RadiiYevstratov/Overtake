@@ -18,7 +18,17 @@ import type { LeagueBoard, LeagueBoardRow } from "@/lib/types";
  * A real `<table>` with scope attributes, not a grid of divs — a screen reader
  * has to be able to read "Dan, 44 points behind, 18 percent" as a row.
  */
-export function LeagueTable({ board }: { board: LeagueBoard }) {
+export function LeagueTable({
+  board,
+  /**
+   * Where a rival's row points. Returning null renders the row unlinked, which
+   * is what the anonymised demo board needs: it has no dossiers to open.
+   */
+  hrefFor = (board, row) => `/l/${board.league.id}/vs/${row.manager.entry_id}?you=${board.you}`,
+}: {
+  board: LeagueBoard;
+  hrefFor?: (board: LeagueBoard, row: LeagueBoardRow) => string | null;
+}) {
   const hasYou = board.you !== null;
   const yourIndex = board.rows.findIndex((row) => row.is_you);
   const yourTotal = board.rows.find((row) => row.is_you)?.manager.total ?? null;
@@ -27,6 +37,7 @@ export function LeagueTable({ board }: { board: LeagueBoard }) {
 
   const mobileCard = (row: LeagueBoardRow, index: number) => {
     const odds = row.odds_vs_you;
+    const href = hrefFor(board, row);
     const inner = (
       <>
         <div className="flex items-baseline gap-2">
@@ -58,10 +69,10 @@ export function LeagueTable({ board }: { board: LeagueBoard }) {
             row.is_you && "border-you-dim bg-[#0f1f19]",
           )}
         >
-          {odds && !row.is_you ? (
+          {odds && !row.is_you && href ? (
             <Link
               prefetch={false}
-              href={`/l/${board.league.id}/vs/${row.manager.entry_id}?you=${board.you}`}
+              href={href}
               className="flex min-w-0 flex-1 flex-col"
             >
               {inner}
@@ -190,20 +201,12 @@ export function LeagueTable({ board }: { board: LeagueBoard }) {
                           {row.is_you ? (
                             "—"
                           ) : odds ? (
-                            <Link
-                              prefetch={false}
-                              href={`/l/${board.league.id}/vs/${row.manager.entry_id}?you=${board.you}`}
-                              className={cx(
-                                "font-semibold underline-offset-4 hover:underline",
-                                odds.p_above >= 0.6
-                                  ? "text-you"
-                                  : odds.p_above <= 0.25
-                                    ? "text-rival"
-                                    : "text-ink",
-                              )}
+                            <ProbabilityCell
+                              href={hrefFor(board, row)}
+                              p={odds.p_above}
                             >
                               {Math.round(odds.p_above * 100)}%
-                            </Link>
+                            </ProbabilityCell>
                           ) : (
                             "—"
                           )}
@@ -292,5 +295,33 @@ function Trend({ rank, lastRank }: { rank: number | null; lastRank: number | nul
         {ordinal(lastRank)}
       </span>
     </span>
+  );
+}
+
+/**
+ * The head-to-head percentage: a link into the rival's dossier when there is
+ * one to open, plain text when there is not.
+ */
+function ProbabilityCell({
+  href,
+  p,
+  children,
+}: {
+  href: string | null;
+  p: number;
+  children: React.ReactNode;
+}) {
+  const tone = p >= 0.6 ? "text-you" : p <= 0.25 ? "text-rival" : "text-ink";
+  if (!href) {
+    return <span className={cx("font-semibold", tone)}>{children}</span>;
+  }
+  return (
+    <Link
+      prefetch={false}
+      href={href}
+      className={cx("font-semibold underline-offset-4 hover:underline", tone)}
+    >
+      {children}
+    </Link>
   );
 }

@@ -35,6 +35,18 @@ export function money(value: number): string {
 }
 
 /**
+ * A points gap as it reads inside a sentence.
+ *
+ * Mini-leagues sit level on points all the time, and "0 points ahead" is not
+ * something a person would ever say.
+ */
+export function pointsGapPhrase(gap: number): string {
+  const points = Math.abs(gap);
+  if (points === 0) return "level on points";
+  return `${points} ${points === 1 ? "point" : "points"}`;
+}
+
+/**
  * How many people play FPL, for the homepage headline — "10.9 million".
  *
  * Rounded down, never up: the headline used to say 13 million when FPL's own

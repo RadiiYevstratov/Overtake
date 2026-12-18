@@ -358,8 +358,8 @@ export function ProvisionalBanner() {
     >
       <span aria-hidden="true">◔</span>
       <span>
-        First read of this league: these odds assume average habits and every chip
-        still to play. We are reading each rival&apos;s history and chips now — the odds
+        First read of this league: these chances assume average habits and every chip
+        still to play. We are reading each rival&apos;s history and chips now — they
         will update, usually within a few minutes.
       </span>
     </div>
@@ -396,7 +396,7 @@ export function UpdatingOddsBanner() {
     >
       <span aria-hidden="true">↻</span>
       <span>
-        The standings have changed since these odds were simulated. New odds are being
+        The standings have changed since these chances were simulated. New ones are being
         calculated — this page refreshes when they are ready.
       </span>
     </div>

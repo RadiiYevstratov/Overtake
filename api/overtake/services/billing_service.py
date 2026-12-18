@@ -20,13 +20,13 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from overtake.core.config import settings
 from overtake.core.errors import Conflict, PaymentRequired, ServiceUnavailable, ValidationError
 from overtake.core.logging import get_logger
-from overtake.models import StripeEvent, Subscription, User
+from overtake.models import Gameweek, StripeEvent, Subscription, User
 
 log = get_logger(__name__)
 
@@ -121,6 +121,190 @@ async def founder_offer() -> FounderOffer:
     return offer
 
 
+# ---------------- what a plan costs today ----------------
+
+SEASON_GAMEWEEKS = 38
+
+
+@dataclass(frozen=True)
+class ListPrice:
+    """A plan's list price, exactly as Stripe holds it."""
+
+    amount_cents: int
+    currency: str
+    tax_behavior: str
+    product: str
+
+    @property
+    def amount(self) -> float:
+        return self.amount_cents / 100
+
+
+@dataclass(frozen=True)
+class SeasonPassPrice:
+    """What the season pass costs right now, and why.
+
+    The pass always ends on a fixed date (`season_ends_at`), so one flat price
+    made it worse value every week: bought in December it buys five months, not
+    ten, for the same money. The amount is therefore scaled by the gameweeks
+    still to be played, and the full price comes back in August on its own.
+    """
+
+    amount_cents: int
+    currency: str
+    full_amount_cents: int
+    tax_behavior: str
+    product: str
+    gameweeks_left: int
+    gameweeks_total: int
+
+    @property
+    def prorated(self) -> bool:
+        return self.amount_cents < self.full_amount_cents
+
+    @property
+    def amount(self) -> float:
+        return self.amount_cents / 100
+
+    @property
+    def full_amount(self) -> float:
+        return self.full_amount_cents / 100
+
+
+_list_price_cache: tuple[float, dict[str, ListPrice]] | None = None
+LIST_PRICE_CACHE_SECONDS = 600
+
+
+async def _list_prices() -> dict[str, ListPrice]:
+    """The monthly and season list prices, read from Stripe.
+
+    Read rather than written into config, so the number on the pricing page
+    cannot disagree with what checkout charges. Cached: it changes once a
+    season at most.
+    """
+    global _list_price_cache
+    now = time.monotonic()
+    if _list_price_cache is not None and now - _list_price_cache[0] < LIST_PRICE_CACHE_SECONDS:
+        return _list_price_cache[1]
+
+    stripe = _stripe()
+    prices: dict[str, ListPrice] = {}
+    for plan, price_id in (
+        ("monthly", settings.stripe_price_monthly),
+        ("season", settings.stripe_price_season),
+    ):
+        if not price_id:
+            continue
+        row = (await stripe.Price.retrieve_async(price_id)).to_dict()
+        amount = row.get("unit_amount")
+        if amount is None:
+            continue
+        behaviour = str(row.get("tax_behavior") or "")
+        prices[plan] = ListPrice(
+            amount_cents=int(amount),
+            currency=str(row.get("currency") or "eur"),
+            # Checkout rejects `price_data` without this while Stripe Tax is
+            # on, and Stripe reports "unspecified" for a price that predates
+            # the field. Our prices include VAT, as the pricing page says.
+            tax_behavior=behaviour if behaviour in ("inclusive", "exclusive") else "inclusive",
+            product=str(row.get("product") or ""),
+        )
+
+    _list_price_cache = (now, prices)
+    return prices
+
+
+async def gameweeks_remaining(session: AsyncSession) -> tuple[int, int]:
+    """Gameweeks still to be played this season, and how many there are."""
+    row = (
+        await session.execute(
+            select(
+                func.count(Gameweek.id),
+                func.count(Gameweek.id).filter(Gameweek.is_finished.is_(False)),
+            ).where(Gameweek.season == settings.season)
+        )
+    ).one()
+    total = int(row[0] or 0)
+    if not total:
+        # Nothing ingested yet. Price it as a whole season rather than invent a
+        # discount from missing data.
+        return SEASON_GAMEWEEKS, SEASON_GAMEWEEKS
+    return int(row[1] or 0), total
+
+
+def prorate_cents(full_cents: int, left: int, total: int, floor_cents: int) -> int:
+    """Scale a full-season price to the gameweeks that are left.
+
+    Rounds down to the euro and lands on .99, so a pro-rated price reads as a
+    price and not as a rounding error, and never rounds up against the buyer.
+    The floor stops the pass from undercutting a single month of Pro, which it
+    would otherwise do every April.
+    """
+    if total <= 0 or left >= total:
+        return full_cents
+    share = full_cents * max(0, left) // total
+    whole = share // 100 * 100
+    nice = whole - 1 if whole >= 100 else share
+    return max(min(floor_cents, full_cents), min(full_cents, nice))
+
+
+async def season_pass_price(session: AsyncSession) -> SeasonPassPrice | None:
+    """The season pass as it should be sold today, or None if Stripe cannot say."""
+    if not settings.stripe_configured:
+        return None
+    try:
+        prices = await _list_prices()
+    except Exception as exc:
+        # The caller decides what to do: the pricing page hides a price it
+        # cannot vouch for, checkout refuses rather than overcharge.
+        log.warning("billing.list_price_unavailable", error=type(exc).__name__)
+        return None
+    season = prices.get("season")
+    if season is None:
+        return None
+    left, total = await gameweeks_remaining(session)
+    monthly = prices.get("monthly")
+    floor = monthly.amount_cents if monthly else season.amount_cents
+    return SeasonPassPrice(
+        amount_cents=prorate_cents(season.amount_cents, left, total, floor),
+        currency=season.currency,
+        full_amount_cents=season.amount_cents,
+        tax_behavior=season.tax_behavior,
+        product=season.product,
+        gameweeks_left=left,
+        gameweeks_total=total,
+    )
+
+
+async def plan_prices(session: AsyncSession) -> dict[str, Any]:
+    """Both plans as they stand today, for the pricing page and the paywall."""
+    try:
+        prices = await _list_prices() if settings.stripe_configured else {}
+    except Exception as exc:
+        log.warning("billing.list_price_unavailable", error=type(exc).__name__)
+        prices = {}
+    monthly = prices.get("monthly")
+    season = await season_pass_price(session)
+    return {
+        "monthly": None
+        if monthly is None
+        else {
+            "amount": monthly.amount,
+            "currency": monthly.currency,
+        },
+        "season": None
+        if season is None
+        else {
+            "amount": season.amount,
+            "full_amount": season.full_amount,
+            "currency": season.currency,
+            "prorated": season.prorated,
+            "gameweeks_left": season.gameweeks_left,
+            "gameweeks_total": season.gameweeks_total,
+        },
+    }
+
+
 def _period_end(obj: Any) -> datetime | None:
     """When the current period ends, whichever shape Stripe sends.
 
@@ -199,6 +383,9 @@ class BillingService:
         price_id = (
             settings.stripe_price_monthly if plan == "monthly" else settings.stripe_price_season
         )
+        line_item: dict[str, Any] = {"price": price_id, "quantity": 1}
+        if plan == "season":
+            line_item = await self._season_line_item(price_id)
         base = settings.web_base_url.rstrip("/")
 
         try:
@@ -207,7 +394,7 @@ class BillingService:
                 customer=customer_id,
                 # Ties the webhook back to a user even if the customer record drifts.
                 client_reference_id=str(user.id),
-                line_items=[{"price": price_id, "quantity": 1}],
+                line_items=[line_item],
                 # Stripe Tax handles EU VAT OSS and UK VAT calculation; filing
                 # remains the founder's obligation.
                 automatic_tax={"enabled": True},
@@ -238,6 +425,33 @@ class BillingService:
 
         log.info("billing.checkout_created", user_id=str(user.id), plan=plan)
         return CheckoutSession(url=session.url, session_id=session.id)
+
+    async def _season_line_item(self, price_id: str) -> dict[str, Any]:
+        """The season pass priced for the gameweeks that are actually left.
+
+        Mid-season the amount no longer matches the stored price, so it goes to
+        Stripe as `price_data` against the same product. If the amount cannot be
+        worked out, checkout refuses: charging the list price for half a season
+        after the page quoted a pro-rated one would be the one thing this
+        codebase promises never to do.
+        """
+        price = await season_pass_price(self.session)
+        if price is None:
+            left, total = await gameweeks_remaining(self.session)
+            if left >= total:
+                return {"price": price_id, "quantity": 1}
+            raise ServiceUnavailable("We could not price the season pass just now.")
+        if not price.prorated or not price.product:
+            return {"price": price_id, "quantity": 1}
+        return {
+            "quantity": 1,
+            "price_data": {
+                "currency": price.currency,
+                "product": price.product,
+                "unit_amount": price.amount_cents,
+                "tax_behavior": price.tax_behavior,
+            },
+        }
 
     async def create_portal_link(self, user: User) -> str:
         """The Customer Portal handles upgrade, downgrade, card and cancellation.

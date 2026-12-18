@@ -9,11 +9,14 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
+import pytest
+
 from overtake.models import User
 from overtake.services.billing_service import (
     STRIPE_API_VERSION,
     BillingService,
     _period_end,
+    prorate_cents,
 )
 from overtake.services.entitlements import Entitlements
 
@@ -427,3 +430,196 @@ class TestLaunchOffer:
 
         monkeypatch.setattr(stripe.PromotionCode, "list_async", explode)
         assert (await founder_offer()).active is False
+
+
+class TestSeasonPassPricing:
+    """The season pass is sold for the gameweeks that are actually left.
+
+    It expires on a fixed date, so a flat price quietly got worse every week:
+    bought in December it bought five months of the ten it advertises. These
+    tests pin the two halves of the fix — the arithmetic, and the promise that
+    checkout never charges more than the page quoted.
+    """
+
+    def test_august_pays_the_full_price(self):
+        assert prorate_cents(2999, 38, 38, 499) == 2999
+
+    def test_december_pays_for_what_is_left(self):
+        """21 of 38 gameweeks left -> 55% of the season, priced at EUR 15.99."""
+        assert prorate_cents(2999, 21, 38, 499) == 1599
+
+    def test_it_never_undercuts_a_single_month(self):
+        """By April the proportional share is less than a month of Pro."""
+        assert prorate_cents(2999, 2, 38, 499) == 499
+        assert prorate_cents(2999, 0, 38, 499) == 499
+
+    def test_the_rounding_never_goes_up(self):
+        """Rounding is the buyer's, at every point in the season."""
+        for left in range(0, 39):
+            charged = prorate_cents(2999, left, 38, 0)
+            assert charged <= 2999 * left // 38 or left == 38
+
+    async def _gameweeks(self, sessionmaker, finished: int, total: int = 38) -> None:
+        from overtake.core.config import settings
+        from overtake.models import Gameweek
+
+        async with sessionmaker() as session:
+            for number in range(1, total + 1):
+                session.add(
+                    Gameweek(
+                        id=number,
+                        season=settings.season,
+                        name=f"Gameweek {number}",
+                        deadline_utc=datetime.now(UTC) + timedelta(days=number),
+                        is_finished=number <= finished,
+                    )
+                )
+            await session.commit()
+
+    def _stub_prices(self, monkeypatch, *, season: int = 2999, monthly: int = 499) -> None:
+        import stripe
+        from stripe import StripeObject
+
+        from overtake.core.config import settings
+        from overtake.services import billing_service
+
+        monkeypatch.setattr(settings, "stripe_secret_key", "sk_test_dummy")
+        monkeypatch.setattr(settings, "stripe_price_monthly", "price_monthly")
+        monkeypatch.setattr(settings, "stripe_price_season", "price_season")
+        monkeypatch.setattr(billing_service, "_list_price_cache", None)
+
+        amounts = {"price_monthly": monthly, "price_season": season}
+
+        async def fake_retrieve(price_id, **_kwargs):
+            return StripeObject.construct_from(
+                {
+                    "id": price_id,
+                    "object": "price",
+                    "unit_amount": amounts[price_id],
+                    "currency": "eur",
+                    "tax_behavior": "inclusive",
+                    "product": "prod_pro",
+                },
+                "sk_test_dummy",
+            )
+
+        monkeypatch.setattr(stripe.Price, "retrieve_async", fake_retrieve)
+
+    async def _checkout(self, sessionmaker, monkeypatch, email: str) -> dict:
+        import stripe
+        from stripe import StripeObject
+
+        captured: dict = {}
+
+        async def fake_create(**kwargs):
+            captured.update(kwargs)
+            return StripeObject.construct_from(
+                {"id": "cs_test", "object": "checkout.session", "url": "https://stripe.test/c"},
+                "sk_test_dummy",
+            )
+
+        async def fake_customer(**_kwargs):
+            return StripeObject.construct_from(
+                {"id": "cus_test", "object": "customer"}, "sk_test_dummy"
+            )
+
+        monkeypatch.setattr(stripe.checkout.Session, "create_async", fake_create)
+        monkeypatch.setattr(stripe.Customer, "create_async", fake_customer)
+
+        async with sessionmaker() as session:
+            user = User(email=email, age_band="adult")
+            session.add(user)
+            await session.commit()
+            await BillingService(session).create_checkout(user, "season")
+        return captured
+
+    async def test_the_price_page_quotes_the_pro_rated_amount(self, sessionmaker, monkeypatch):
+        from overtake.services.billing_service import season_pass_price
+
+        self._stub_prices(monkeypatch)
+        await self._gameweeks(sessionmaker, finished=17)
+
+        async with sessionmaker() as session:
+            price = await season_pass_price(session)
+
+        assert price is not None
+        assert (price.gameweeks_left, price.gameweeks_total) == (21, 38)
+        assert (price.amount_cents, price.full_amount_cents) == (1599, 2999)
+        assert price.prorated is True
+
+    async def test_mid_season_checkout_charges_the_pro_rated_amount(
+        self, sessionmaker, monkeypatch
+    ):
+        self._stub_prices(monkeypatch)
+        await self._gameweeks(sessionmaker, finished=17)
+
+        captured = await self._checkout(sessionmaker, monkeypatch, "december@example.com")
+
+        item = captured["line_items"][0]
+        assert "price" not in item, "the stored full-season price was used mid-season"
+        assert item["price_data"]["unit_amount"] == 1599
+        assert item["price_data"]["product"] == "prod_pro"
+        # Stripe Tax rejects price_data without this, and our prices include VAT.
+        assert item["price_data"]["tax_behavior"] == "inclusive"
+
+    async def test_a_whole_season_still_uses_the_stored_price(self, sessionmaker, monkeypatch):
+        self._stub_prices(monkeypatch)
+        await self._gameweeks(sessionmaker, finished=0)
+
+        captured = await self._checkout(sessionmaker, monkeypatch, "august@example.com")
+
+        assert captured["line_items"][0] == {"price": "price_season", "quantity": 1}
+
+    async def test_it_refuses_rather_than_charging_the_full_price(self, sessionmaker, monkeypatch):
+        """If the amount cannot be worked out, no sale beats a surprise sale."""
+        import stripe
+
+        from overtake.core.errors import ServiceUnavailable
+
+        self._stub_prices(monkeypatch)
+        await self._gameweeks(sessionmaker, finished=17)
+
+        async def explode(*_args, **_kwargs):
+            raise RuntimeError("stripe is down")
+
+        monkeypatch.setattr(stripe.Price, "retrieve_async", explode)
+
+        with pytest.raises(ServiceUnavailable):
+            await self._checkout(sessionmaker, monkeypatch, "unpriceable@example.com")
+
+    async def test_the_shape_the_pricing_page_reads(self, sessionmaker, monkeypatch):
+        """The exact JSON `/billing/plans` serves; web/lib/types.ts mirrors it."""
+        from overtake.services.billing_service import plan_prices
+
+        self._stub_prices(monkeypatch)
+        await self._gameweeks(sessionmaker, finished=17)
+
+        async with sessionmaker() as session:
+            body = await plan_prices(session)
+
+        assert body == {
+            "monthly": {"amount": 4.99, "currency": "eur"},
+            "season": {
+                "amount": 15.99,
+                "full_amount": 29.99,
+                "currency": "eur",
+                "prorated": True,
+                "gameweeks_left": 21,
+                "gameweeks_total": 38,
+            },
+        }
+
+    async def test_without_stripe_it_states_no_price_rather_than_a_guess(self, sessionmaker):
+        from overtake.services.billing_service import plan_prices
+
+        async with sessionmaker() as session:
+            assert await plan_prices(session) == {"monthly": None, "season": None}
+
+    async def test_with_no_gameweeks_ingested_it_sells_a_whole_season(
+        self, sessionmaker, monkeypatch
+    ):
+        """Missing data must not invent a discount."""
+        from overtake.services.billing_service import gameweeks_remaining
+
+        async with sessionmaker() as session:
+            assert await gameweeks_remaining(session) == (38, 38)

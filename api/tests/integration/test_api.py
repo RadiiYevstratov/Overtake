@@ -1713,3 +1713,86 @@ class TestViewerIdentity:
             await api.get(f"/leagues/{league.league_id}/rivals/{rival}/dossier?you={sharer}")
         ).json()
         assert body["you"]["entry_id"] == mine
+
+
+class TestDemoBoard:
+    """The board a visitor sees before they have a league ID of their own.
+
+    It exists because 98% of people arriving from a search never typed one, and
+    it is on a public, indexable page — so the one thing it must never do is
+    carry a real manager's name, team or FPL entry id out of the database.
+    """
+
+    async def test_it_needs_no_league_id_and_no_account(self, api, league, monkeypatch):
+        from overtake.core.config import settings
+
+        monkeypatch.setattr(settings, "demo_league_id", league.league_id)
+        response = await api.http.get(api.url("/leagues/demo"))
+
+        assert response.status_code == 200, response.text
+        body = response.json()
+        assert body["rows"], "the demo board came back empty"
+        assert body["you"] is not None, "nobody is the viewer, so there is nothing to catch"
+
+    async def test_no_real_identity_survives(self, api, league, monkeypatch, db):
+        from sqlalchemy import select
+
+        from overtake.core.config import settings
+        from overtake.models import Manager
+
+        monkeypatch.setattr(settings, "demo_league_id", league.league_id)
+        raw = (await db.execute(select(Manager))).scalars().all()
+        real_names = {m.player_name for m in raw} | {m.team_name for m in raw}
+
+        response = await api.http.get(api.url("/leagues/demo"))
+        text = response.text
+
+        for name in real_names:
+            assert name not in text, f"the demo board leaked {name!r}"
+        assert str(league.league_id) not in text, "the demo board leaked the league id"
+
+        body = response.json()
+        served_ids = {row["manager"]["entry_id"] for row in body["rows"]}
+        served_ids |= {
+            row["odds_vs_you"]["entry_id"] for row in body["rows"] if row["odds_vs_you"] is not None
+        }
+        assert served_ids.isdisjoint(set(league.entry_ids)), "a real FPL entry id was served"
+        assert body["league"]["name"] != "" and body["you"] in served_ids
+
+    async def test_the_numbers_are_the_real_board_s_numbers(self, api, league, monkeypatch):
+        """Anonymised, not invented: the arithmetic has to survive untouched."""
+        from overtake.core.config import settings
+
+        monkeypatch.setattr(settings, "demo_league_id", league.league_id)
+        demo = (await api.http.get(api.url("/leagues/demo"))).json()
+
+        viewer = league.entry_ids[len(league.entry_ids) // 2]
+        real = (await api.get(f"/leagues/{league.league_id}?entry={viewer}")).json()
+
+        assert [r["manager"]["total"] for r in demo["rows"]] == [
+            r["manager"]["total"] for r in real["rows"]
+        ]
+        assert [round(r["p_win"], 6) for r in demo["rows"]] == [
+            round(r["p_win"], 6) for r in real["rows"]
+        ]
+        assert demo["provenance"]["n_sims"] == real["provenance"]["n_sims"]
+
+    async def test_the_head_to_head_odds_point_at_the_stand_ins(self, api, league, monkeypatch):
+        """Each row's odds carry an entry id too; an un-remapped one leaks."""
+        from overtake.core.config import settings
+
+        monkeypatch.setattr(settings, "demo_league_id", league.league_id)
+        body = (await api.http.get(api.url("/leagues/demo"))).json()
+
+        ids = {row["manager"]["entry_id"] for row in body["rows"]}
+        assert ids == set(range(1, len(body["rows"]) + 1))
+        for row in body["rows"]:
+            if row["odds_vs_you"] is not None:
+                assert row["odds_vs_you"]["entry_id"] in ids
+
+    async def test_switching_it_off_leaves_no_demo(self, api, league, monkeypatch):
+        from overtake.core.config import settings
+
+        monkeypatch.setattr(settings, "demo_league_id", 0)
+        response = await api.http.get(api.url("/leagues/demo"))
+        assert response.status_code == 404

@@ -8,9 +8,14 @@ import { ApiError, clientFetch, track } from "@/lib/api";
 export function BillingActions({
   isPro,
   canPurchase,
+  monthlyLabel,
+  seasonLabel,
 }: {
   isPro: boolean;
   canPurchase: boolean;
+  /** Read from the API by the server page: the season price moves mid-season. */
+  monthlyLabel: string;
+  seasonLabel: string;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -75,10 +80,10 @@ export function BillingActions({
     <div className="text-right">
       <div className="flex flex-wrap justify-end gap-2">
         <Button variant="secondary" onClick={() => checkout("monthly")} disabled={busy}>
-          €4.99 / month
+          {monthlyLabel}
         </Button>
         <Button onClick={() => checkout("season")} disabled={busy}>
-          €29.99 / season
+          {seasonLabel}
         </Button>
       </div>
       {error ? (

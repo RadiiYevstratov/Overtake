@@ -39,14 +39,14 @@ async function youAndARivalBehind(request: APIRequestContext) {
 async function pickFirstManager(page: Page) {
   await page.goto(`/l/${LEAGUE_ID}`);
   await page.getByLabel(/which one are you/i).selectOption({ index: 1 });
-  await page.getByRole("button", { name: /show my odds/i }).click();
+  await page.getByRole("button", { name: /show my chances/i }).click();
   await expect(page).toHaveURL(/entry=/);
 }
 
 test.describe("the league form", () => {
   test("submitting it empty says what to do", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: /see my odds/i }).first().click();
+    await page.getByRole("button", { name: /see my chances/i }).first().click();
     await expect(page.getByRole("main").getByRole("alert").first()).toContainText(
       /paste your league id or the league's url/i,
     );
@@ -56,7 +56,7 @@ test.describe("the league form", () => {
   test("whitespace counts as empty", async ({ page }) => {
     await page.goto("/");
     await page.getByPlaceholder(/paste your league id/i).first().fill("   ");
-    await page.getByRole("button", { name: /see my odds/i }).first().click();
+    await page.getByRole("button", { name: /see my chances/i }).first().click();
     await expect(page.getByRole("main").getByRole("alert").first()).toContainText(
       /paste your league id or the league's url/i,
     );
@@ -67,11 +67,11 @@ test.describe("the league form", () => {
     const page = await context.newPage();
     await page.goto("/");
     await page.getByPlaceholder(/paste your league id/i).first().fill(LEAGUE_ID);
-    await page.getByRole("button", { name: /see my odds/i }).first().click();
+    await page.getByRole("button", { name: /see my chances/i }).first().click();
     await expect(page).toHaveURL(new RegExp(`/l/${LEAGUE_ID}$`));
 
     await page.goto("/");
-    await page.getByRole("button", { name: /see my odds/i }).first().click();
+    await page.getByRole("button", { name: /see my chances/i }).first().click();
     await expect(page).toHaveURL(/\/l\?league=$/);
     await expect(page.getByText(/paste your league id or the league's url/i)).toBeVisible();
     await context.close();

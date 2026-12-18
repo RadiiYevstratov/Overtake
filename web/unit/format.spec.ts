@@ -5,6 +5,7 @@ import {
   leagueIdError,
   neededPerGw,
   parseLeagueId,
+  pointsGapPhrase,
   standing,
 } from "@/lib/format";
 
@@ -51,5 +52,23 @@ test.describe("league ID input", () => {
     expect(parseLeagueId("1757")).toBe(1757);
     expect(parseLeagueId(" 1757 ")).toBe(1757);
     expect(parseLeagueId("https://fantasy.premierleague.com/leagues/1757/standings/c")).toBe(1757);
+  });
+});
+
+test.describe("a points gap inside a sentence", () => {
+  test("level on points is said the way a person would say it", () => {
+    // The landing page quotes a real league, and mini-leagues sit level on
+    // points constantly — "0 points ahead" went live once already.
+    expect(pointsGapPhrase(0)).toBe("level on points");
+  });
+
+  test("one point is singular", () => {
+    expect(pointsGapPhrase(1)).toBe("1 point");
+    expect(pointsGapPhrase(-1)).toBe("1 point");
+  });
+
+  test("the direction is the sentence's job, not the number's", () => {
+    expect(pointsGapPhrase(25)).toBe("25 points");
+    expect(pointsGapPhrase(-25)).toBe("25 points");
   });
 });

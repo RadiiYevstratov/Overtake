@@ -6,6 +6,7 @@ import { BillingActions } from "@/components/billing-actions";
 import { DangerZone } from "@/components/danger-zone";
 import { Badge, Card, RuleHeading } from "@/components/ui";
 import { serverFetchOrNull } from "@/lib/api";
+import { planCopy } from "@/lib/plans";
 import { shortDate } from "@/lib/format";
 import type { Me } from "@/lib/types";
 
@@ -14,6 +15,7 @@ export default async function AccountPage() {
   // The layout redirects too, but it renders alongside this page, not before it.
   if (!me) redirect("/signin?next=/app/account");
   const { plan, user, limits, usage } = me;
+  const plans = await planCopy();
 
   return (
     <>
@@ -65,7 +67,12 @@ export default async function AccountPage() {
                 </p>
               )}
             </div>
-            <BillingActions isPro={plan.is_pro} canPurchase={user.age_band !== "13_15"} />
+            <BillingActions
+              isPro={plan.is_pro}
+              canPurchase={user.age_band !== "13_15"}
+              monthlyLabel={`${plans.monthly} / month`}
+              seasonLabel={`${plans.season} / season`}
+            />
           </div>
 
           <dl className="mt-6 grid grid-cols-2 gap-4 border-t border-border pt-5 text-sm sm:grid-cols-4">

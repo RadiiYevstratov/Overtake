@@ -36,7 +36,7 @@ export function GET() {
           Start beating the eight people in your league.
         </div>
         <div style={{ fontSize: 24, marginTop: 40, color: "#7C8CA1" }}>
-          Your odds against every rival in your FPL mini-league · 20,000 simulated seasons
+          Your chances against every rival in your FPL mini-league · 20,000 simulated seasons
         </div>
       </div>
     ),

@@ -31,7 +31,7 @@ export default function TermsPage() {
       <H2>What it is not</H2>
       <UL>
         <li>
-          <strong>Not gambling.</strong> There are no odds as prices, no stakes, no
+          <strong>Not gambling.</strong> There are no betting prices, no stakes, no
           pots, and no bookmaker links. There never will be.
         </li>
         <li>

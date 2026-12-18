@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { PlanPriceLine } from "@/components/plan-price-line";
 import { Card, Probability, cx } from "@/components/ui";
 import {
   NEEDED_PER_GW_EXPLAINER,
@@ -174,9 +175,7 @@ function RivalCard({
         >
           Unlock {name}&apos;s dossier
         </Link>
-        <p className="text-xs text-ink-faint">
-          €4.99 a month, or €29.99 for the whole season
-        </p>
+        <PlanPriceLine className="text-xs text-ink-faint" />
       </div>
     </Card>
   );

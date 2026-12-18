@@ -220,6 +220,107 @@ async def _simulation_for(
         return _result_from_row(previous), previous
 
 
+# ---------------- the demo board ----------------
+
+# Stand-ins for the demo board. League pages are noindex precisely because they
+# carry other people's names, so the one board we put on a public page cannot
+# carry them either: the squads, the points and the simulation are real, the
+# identities are not.
+DEMO_NAMES = (
+    "Alex",
+    "Priya",
+    "Dan",
+    "Sam",
+    "Chloe",
+    "Marcus",
+    "Ines",
+    "Tom",
+    "Yusuf",
+    "Erin",
+    "Kofi",
+    "Lena",
+    "Rob",
+    "Aisha",
+    "Niall",
+    "Mei",
+    "Gus",
+    "Farah",
+    "Owen",
+    "Nadia",
+)
+DEMO_LEAGUE_NAME = "A real mini-league"
+
+
+def demo_alias(index: int) -> tuple[int, str, str]:
+    """A stable stand-in identity for the nth row: id, manager, team."""
+    name = DEMO_NAMES[index % len(DEMO_NAMES)]
+    round_number = index // len(DEMO_NAMES)
+    label = name if round_number == 0 else f"{name} {round_number + 1}"
+    return index + 1, label, f"{label}'s XI"
+
+
+def anonymise_board(board: LeagueBoardOut) -> LeagueBoardOut:
+    """Strip every identity out of a board, keeping all of the arithmetic.
+
+    Three fields identify a person — the FPL entry id, the manager's name and
+    their team name — and the entry id appears twice, on the row and again on
+    that row's head-to-head odds. Everything else is points and probabilities.
+    """
+    aliases = {row.manager.entry_id: demo_alias(i) for i, row in enumerate(board.rows)}
+    rows = []
+    for row in board.rows:
+        alias_id, player_name, team_name = aliases[row.manager.entry_id]
+        odds = row.odds_vs_you
+        rows.append(
+            row.model_copy(
+                update={
+                    "manager": row.manager.model_copy(
+                        update={
+                            "entry_id": alias_id,
+                            "player_name": player_name,
+                            "team_name": team_name,
+                        }
+                    ),
+                    "odds_vs_you": (
+                        None
+                        if odds is None
+                        else odds.model_copy(update={"entry_id": aliases[odds.entry_id][0]})
+                    ),
+                }
+            )
+        )
+    return board.model_copy(
+        update={
+            "league": {**board.league, "id": 0, "name": DEMO_LEAGUE_NAME},
+            "rows": rows,
+            "you": aliases[board.you][0] if board.you in aliases else None,
+        }
+    )
+
+
+@router.get("/demo", response_model=LeagueBoardOut, dependencies=[rate_limit("league_read")])
+async def demo_board(request: Request, db: DbSession) -> LeagueBoardOut:
+    """The board a visitor can see without a league ID of their own.
+
+    Of the people who arrived from a search, 2% ever typed a league ID: the
+    homepage asked for something they did not have to hand before it would
+    show anything. This is the same endpoint's own output over a real league,
+    anonymised, with the viewer fixed to a mid-table manager so there is
+    somebody above them worth catching.
+    """
+    league_id = settings.demo_league_id
+    if not league_id:
+        raise NotFound("There is no demo league to show.")
+    # Raises NotFound by itself if the league or its members are not read yet.
+    snapshot = await load_snapshot(db, league_id)
+    # Mid-table — members come back ranked. At the top there is nothing to
+    # chase and at the bottom nothing is catchable; neither teaches a
+    # first-time visitor what the column is for.
+    viewer = snapshot.members[len(snapshot.members) // 2].entry_id
+    board = await league_board(league_id, request, db, None, entry=viewer)
+    return anonymise_board(board)
+
+
 @router.get(
     "/{league_id}",
     response_model=LeagueBoardOut,

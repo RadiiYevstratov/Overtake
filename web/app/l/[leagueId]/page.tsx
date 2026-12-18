@@ -51,7 +51,7 @@ export async function generateMetadata({
   );
   const name = board?.league?.name ?? "Your league";
   return {
-    title: `${name} — league odds`,
+    title: `${name} — your chances`,
     description: `Who can still be caught in ${name}, and what it takes.`,
     robots: { index: false, follow: false },
   };
@@ -201,7 +201,7 @@ export default async function LeagueBoardPage({
                 Realistically catchable means at least a 1-in-20 (5%) chance of finishing
                 above them.
                 {unrated > 0
-                  ? ` We have no odds yet for ${unrated} of the ${above} — their squad has not been read.`
+                  ? ` We cannot give your chances against ${unrated} of the ${above} yet — their squad has not been read.`
                   : ""}
               </p>
             ) : null}

@@ -75,7 +75,7 @@ export function LeagueIdForm({
           disabled={pending}
           className="min-h-[52px] whitespace-nowrap px-6 text-[1rem]"
         >
-          {pending ? "Reading your league…" : "See my odds →"}
+          {pending ? "Reading your league…" : "See my chances →"}
         </Button>
       </div>
       {error ? (

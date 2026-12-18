@@ -22,7 +22,6 @@ dependencies = [
     "stripe>=15.6,<16",
     "itsdangerous>=2.2",
     "python-multipart>=0.0.20",
-    "orjson>=3.10",
     # Capped below the next major, for the reason stripe is: 1.0 moved the SDK
     # to httpx2 and dropped deprecated parameters. There is no lock file here,
     # so an uncapped range means a routine rebuild picks whatever is newest.

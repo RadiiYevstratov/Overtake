@@ -155,7 +155,7 @@ export function Simulator({
       {/* ------------------------------------------------------ results */}
       <div>
         <RuleHeading>
-          {scenario ? `If you ${scenario.label.toLowerCase()}` : "Your odds right now"}
+          {scenario ? `If you ${scenario.label.toLowerCase()}` : "Your chances right now"}
         </RuleHeading>
 
         {/* One sentence for the whole league before the rival-by-rival detail:
