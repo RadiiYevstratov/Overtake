@@ -56,7 +56,7 @@ export default async function SimulatorPage() {
     <>
       <h1 className="text-3xl font-bold tracking-tight">Overtake Simulator</h1>
       <p className="mt-2 max-w-2xl text-ink-dim">
-        Try a move and see what it does to your odds against every rival in{" "}
+        Try a move and see what it does to your chances against every rival in{" "}
         {primary.name}. Every scenario is scored against the same simulated seasons, so
         the differences are real rather than noise.
       </p>

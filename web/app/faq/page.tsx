@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 const FAQ = [
   {
     q: "Is this gambling?",
-    a: "No, and it never will be. There are no odds expressed as prices, no stakes, no prize pools, and no bookmaker links or sponsorship. Overtake analyses a free-to-enter game of skill and states everything as a probability against a named person.",
+    a: "No, and it never will be. There are no betting prices, no stakes, no prize pools, and no bookmaker links or sponsorship. Overtake analyses a free-to-enter game of skill and states everything as a probability against a named person.",
   },
   {
     q: "Is it allowed? Will I get banned?",
@@ -37,7 +37,7 @@ const FAQ = [
   },
   {
     q: "Why is my probability different from last week?",
-    a: "Because the inputs changed: someone transferred, prices moved, a player got injured, or a gameweek was played. The simulation is deterministic — the same inputs always produce the same odds — so if the number moved, something real moved.",
+    a: "Because the inputs changed: someone transferred, prices moved, a player got injured, or a gameweek was played. The simulation is deterministic — the same inputs always produce the same chances — so if the number moved, something real moved.",
   },
   {
     q: "Someone in my league does not want to be on here.",

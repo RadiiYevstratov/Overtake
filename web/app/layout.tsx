@@ -101,8 +101,8 @@ function SiteFooter() {
           League or Fantasy Premier League. We only read data that is already public on
           the FPL website, and we never ask for your FPL password. Briefs are generated
           by AI from simulation output; projections are estimates, and nothing here is
-          advice of any regulated kind. This is not a gambling product: no odds, no
-          stakes, no bookmakers, ever.
+          advice of any regulated kind. This is not a gambling product: no betting
+          prices, no stakes, no bookmakers, ever.
         </p>
       </div>
     </footer>

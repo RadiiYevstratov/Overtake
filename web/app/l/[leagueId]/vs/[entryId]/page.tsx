@@ -70,12 +70,12 @@ export async function generateMetadata({
   const robots = { index: false, follow: false };
   const yourEntry = await viewerEntry(you);
   if (!Number.isSafeInteger(league) || !Number.isSafeInteger(rival) || !yourEntry) {
-    return { title: "Head-to-head odds", robots };
+    return { title: "Head-to-head chances", robots };
   }
   // The title is decoration: if the dossier cannot be read, the page says why.
   const dossier = await serverFetchOptional(() => loadDossier(league, rival, yourEntry));
   const name = dossier?.rival.player_name?.trim();
-  if (!dossier || !name) return { title: "Head-to-head odds", robots };
+  if (!dossier || !name) return { title: "Head-to-head chances", robots };
   return {
     title: `You vs ${name} — ${dossier.league.name}`,
     description: `Your chance of finishing above ${name} in ${dossier.league.name}, and what it takes.`,
@@ -337,7 +337,7 @@ export default async function DossierPage({
               // No other captain helps by more than noise, so there is no
               // before-and-after to show and no downside to state.
               <p className="mt-3 text-lg text-ink-dim">
-                No other captain moves your odds against {them.player_name} by half a
+                No other captain moves your chances against {them.player_name} by half a
                 point or more. Holding keeps you at{" "}
                 <span className="num font-semibold text-you">
                   {Math.round(dossier.move.p_above_before * 100)}%
@@ -493,7 +493,7 @@ function LockedMove({
     <Card className="p-6">
       <p className="text-lg leading-relaxed text-ink">
         {reason ??
-          `See the single move that most improves your odds against ${rivalName}.`}
+          `See the single move that most improves your chances against ${rivalName}.`}
       </p>
       <div className="mt-5 flex flex-wrap items-center gap-3">
         <Link
@@ -540,7 +540,7 @@ function DossierGate({
         <p className="text-lg leading-relaxed text-ink">{reason}</p>
         <p className="mt-2 leading-relaxed text-ink-dim">
           What it takes to {chaseVerb(gapNow, rivalName)}, where the gap is, their
-          pattern, and the one move that most improves your odds.
+          pattern, and the one move that most improves your chances.
         </p>
         <div className="mt-5 flex flex-wrap items-center gap-3">
           {access === "choose" ? (

@@ -26,7 +26,7 @@ const WINDOWS = [7, 14, 30, 90] as const;
 const STEPS = [
   {
     key: "league_board_viewed",
-    label: "Saw their league's odds",
+    label: "Saw their league's chances",
     note: "The first real value, and no sign-up needed",
   },
   {

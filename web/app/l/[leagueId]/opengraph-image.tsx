@@ -5,7 +5,7 @@ import { serverFetchPublic } from "@/lib/public-api";
 import { managerCount } from "@/lib/format";
 import type { LeagueBoard, SeasonMeta } from "@/lib/types";
 
-export const alt = "Overtake league odds";
+export const alt = "Overtake: your chances against every rival in the league";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 

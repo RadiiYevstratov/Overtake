@@ -142,7 +142,7 @@ export default async function LandingPage() {
               {
                 n: "1",
                 title: "Paste your league ID",
-                body: "Or the URL from the FPL site. No account needed to see your odds.",
+                body: "Or the URL from the FPL site. No account needed to see your chances.",
               },
               {
                 n: "2",
@@ -203,7 +203,7 @@ export default async function LandingPage() {
                 no write access to anything.
               </li>
               <li>
-                <span className="text-ink">This is not gambling.</span> No odds as
+                <span className="text-ink">This is not gambling.</span> No betting
                 prices, no stakes, no bookmakers. Ever.
               </li>
             </ul>
@@ -406,7 +406,7 @@ function PlanCard({
 const FAQ = [
   {
     q: "Is this gambling?",
-    a: "No. There are no odds as prices, no stakes, no pots and no bookmaker links, and there never will be. Overtake analyses a free-to-enter game of skill and expresses everything as a probability against a named person.",
+    a: "No. There are no betting prices, no stakes, no pots and no bookmaker links, and there never will be. Overtake analyses a free-to-enter game of skill and expresses everything as a probability against a named person.",
   },
   {
     q: "Is it allowed?",

@@ -36,7 +36,7 @@ export function EntryPicker({
             Which one are you?
           </label>
           <p className="mt-1 text-sm text-ink-dim">
-            We need this to work out your odds against everyone else.
+            We need this to work out your chances against everyone else.
           </p>
           <select
             id={selectId}
@@ -53,7 +53,7 @@ export function EntryPicker({
           </select>
         </div>
         <Button type="submit" disabled={!entry} className="sm:mb-0">
-          Show my odds
+          Show my chances
         </Button>
       </form>
     </Card>
